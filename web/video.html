@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alicante en directo · YOLO</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --txt:#e8eaef; --dim:#9aa3b2; --acc:#3ddc84; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.4 system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--txt); }
+  header { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:14px 20px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  h1 { margin:0; font-size:20px; font-weight:650; }
+  .vivo { display:inline-block; width:10px; height:10px; border-radius:50%; background:#ff4d4d; margin-right:8px; animation:p 1.4s infinite; }
+  @keyframes p { 50% { opacity:.25 } }
+  nav a { color:var(--txt); text-decoration:none; font-size:15px; padding:6px 12px; border:1px solid var(--line); border-radius:99px; margin-left:6px; }
+  nav a.on { background:var(--acc); color:#0b0d10; border-color:var(--acc); font-weight:600; }
+  .modelos { padding:10px 20px 0; color:var(--dim); font-size:15px; }
+  .modelos a { color:var(--txt); text-decoration:none; padding:4px 10px; border:1px solid var(--line); border-radius:99px; margin-left:6px; }
+  .modelos a.on { background:#4da3ff; color:#0b0d10; border-color:#4da3ff; font-weight:600; }
+  #mandos button, #mandos_linea button { font:inherit; font-size:15px; padding:6px 14px; margin-right:8px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--txt); cursor:pointer; }
+  #mandos button.bocina { background:#ff4d4d; border-color:#ff4d4d; color:#fff; font-weight:700; }
+  #avisos div { padding:6px 0; border-bottom:1px solid var(--line); color:#ff6b6b; font-weight:600; }
+  .wrap { display:grid; grid-template-columns:1fr 280px; gap:16px; padding:16px 20px; }
+  @media (max-width:1000px) { .wrap { grid-template-columns:1fr; } }
+  img { width:100%; border-radius:10px; background:#000; aspect-ratio:16/9; display:block; }
+  aside { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  h2 { font-size:15px; color:var(--dim); font-weight:600; margin:4px 0 8px; text-transform:uppercase; letter-spacing:.04em; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:16px; }
+  td { padding:5px 0; border-bottom:1px solid var(--line); }
+  td:not(:first-child) { text-align:right; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:8px; }
+  .nota { color:var(--dim); font-size:14px; margin-top:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="vivo"></span><span id="titulo">Alicante en directo</span> · YOLO</h1>
+  <nav id="nav"></nav>
+</header>
+<div class="modelos">Modelo: <span id="modelos"></span></div>
+<div class="modelos" id="mandos" style="display:none">
+  <button onclick="fetch('/bocina')" class="bocina">🔔 Bocina</button>
+  <button onclick="fetch('/rearmar')">Rearmar salida</button>
+  <button onclick="fetch('/agua')" id="agua">Agua →</button>
+  <button onclick="fetch('/bocina_auto')" id="auto">Bocina automática: ON</button>
+  <span id="medidor"></span>
+  <span>Marca la bocina en el instante de la salida. Verde = quieta, naranja = ha salido, rojo = salida nula.</span>
+</div>
+<div class="modelos" id="mandos_linea" style="display:none">
+  <button id="regla" onclick="fetch('/regla')">Regla: desmontaje (T2)</button>
+  <button id="marcar" onclick="marcando = []; this.textContent = 'Haz 2 clics sobre la línea…'">Marcar línea a mano</button>
+  <button onclick="fetch('/linea_auto')">Línea automática (roja)</button>
+  <button onclick="fetch('/rearmar')">Rearmar</button>
+  <span id="estado_linea"></span>
+</div>
+<div class="wrap">
+  <img src="/stream" alt="Vídeo en directo anotado" id="vid">
+  <aside>
+    <h2>Detecciones</h2>
+    <table><thead><tr><td></td><td>ahora</td><td>únicos</td></tr></thead><tbody id="tabla"></tbody></table>
+    <div id="avisos"></div>
+    <div class="nota" id="fps"></div>
+    <div class="nota">«Únicos»: objetos distintos seguidos desde que abriste esta cámara (cada uno con su ID). La línea detrás de cada caja es su recorrido reciente.</div>
+  </aside>
+</div>
+<script>
+const COL = { persona:"#00c8ff", bici:"#ffc800", coche:"#00dc00", moto:"#c800ff", "autobús":"#ff8c00", "camión":"#ff0000" };
+let marcando = null;
+document.getElementById("vid").addEventListener("click", e => {
+  if (!marcando) return;
+  const r = e.target.getBoundingClientRect();
+  marcando.push([(e.clientX - r.left) / r.width * 1280, (e.clientY - r.top) / r.height * 720]);
+  if (marcando.length === 2) {
+    const [[x1, y1], [x2, y2]] = marcando; marcando = null;
+    fetch(`/linea?x1=${x1}&y1=${y1}&x2=${x2}&y2=${y2}`);
+    document.getElementById("marcar").textContent = "Marcar línea a mano";
+  }
+});
+async function tick() {
+  try {
+    const s = await fetch("/stats").then(r => r.json());
+    document.getElementById("titulo").textContent = s.nombre || "Alicante en directo";
+    document.getElementById("nav").innerHTML = Object.entries(s.camaras).map(([k, v]) =>
+      `<a href="/?cam=${k}" class="${k === s.cam ? "on" : ""}">${v}</a>`).join("");
+    document.getElementById("modelos").innerHTML = Object.entries(s.modelos || {}).map(([k, v]) =>
+      `<a href="/?modelo=${k}" class="${k === s.modelo_pedido ? "on" : ""}">${v}</a>`).join("") +
+      (s.modelo && s.modelo !== s.modelo_pedido ? " <span>cargando…</span>" : "");
+    const lin = s.modelo === "montaje" ? (s.linea || {}) : null;
+    document.getElementById("mandos_linea").style.display = lin ? "block" : "none";
+    if (lin) {
+      document.getElementById("regla").textContent = lin.regla === "montaje" ? "Regla: montaje (T1)" : "Regla: desmontaje (T2)";
+      document.getElementById("estado_linea").textContent = (lin.manual ? "línea a mano" : (lin.linea ? "línea roja detectada" : "buscando línea roja…")) +
+        (lin.veredicto ? ` · ${lin.veredicto}` : "");
+    }
+    const sal = s.modelo === "salidas" ? (s.salidas || {}) : null;
+    document.getElementById("mandos").style.display = sal ? "block" : "none";
+    if (sal) {
+      document.getElementById("agua").textContent = sal.agua === "izquierda" ? "← Agua" : "Agua →";
+      document.getElementById("auto").textContent = `Bocina automática: ${sal.auto ? "ON" : "OFF"}`;
+      const a = sal.audio || {};
+      document.getElementById("medidor").textContent = sal.auto
+        ? (a.db != null ? `🎤 ${a.db} dB (fondo ${a.fondo}) · tono ${a.tono}${sal.bocina ? " · BOCINA DETECTADA" : ""}` : "🎤 conectando micrófono del iPhone…")
+        : (sal.bocina ? "Bocina marcada a mano" : "");
+    }
+    document.getElementById("avisos").innerHTML = sal && sal.avisos && sal.avisos.length
+      ? "<h2>Salidas nulas</h2>" + sal.avisos.map(a => `<div>Puesto ${a.puesto ?? "?"} · ${a.motivo}${a.arranque != null ? ` · ${a.arranque > 0 ? "+" : ""}${a.arranque} s` : ""}</div>`).join("")
+      : "";
+    const extra = ["cascos quitados", "bicis dejadas", "infracciones", "arrancadas", "salidas nulas", "cruces"].filter(k => k in (s.unicos || {}));
+    // modo genérico: las clases las decide el modelo; ordenar por cuántos hay ahora y vistos
+    const claves = s.generico ? Object.keys(s.unicos || {}).sort((a, b) => ((s.ahora[b]||0) - (s.ahora[a]||0)) || (s.unicos[b] - s.unicos[a])).slice(0, 25)
+                              : Object.keys(COL).concat(extra);
+    document.getElementById("tabla").innerHTML = claves.map(k =>
+      `<tr><td><span class="dot" style="background:${COL[k] || (k === "infracciones" ? "#ff4d4d" : "#9aa3b2")}"></span>${k}</td><td>${(s.ahora||{})[k]||0}</td><td>${(s.unicos||{})[k]||0}</td></tr>`).join("");
+    document.getElementById("fps").textContent = s.fps ? `Procesando a ${s.fps} fotogramas/s · ${s.ms} ms por fotograma` : "Conectando con la cámara…";
+  } catch (_) {}
+}
+tick(); setInterval(tick, 1000);
+</script>
+</body>
+</html>
