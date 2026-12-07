@@ -1,4 +1,4 @@
-# Panel de visión artificial en directo
+# El VAR del triatlón · panel en directo
 
 Panel web que lee vídeo en directo (webcams públicas de la Comunitat Valenciana o la cámara de un iPhone),
 detecta y sigue objetos con YOLO y devuelve el vídeo anotado en el navegador. Parte del proyecto
@@ -18,6 +18,7 @@ ffmpeg (HLS de la webcam o cámara AVFoundation)
 |---|---|
 | `live_video.py` | Servidor HTTP, lectura de cámaras con ffmpeg, carga de modelos, dibujo y recuentos |
 | `salidas.py` | Modo «Salidas (pontón)»: pose de cada triatleta y aviso de salida adelantada |
+| `bocina.py` | Detecta la bocina de salida por el micrófono del iPhone (modo salidas) |
 | `montaje.py` | Modo «Línea montaje/desmontaje»: detecta la línea y si el triatleta va montado o a pie |
 | `botsort_reid.yaml` | Configuración del seguidor BoT-SORT con re-identificación |
 | `modelos/clases_es.json` | Traducción al castellano de las clases (YOLOE, 4.585 clases) |
